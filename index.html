@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#f5f4f0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Calc">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400&family=DM+Sans:wght@200;300;400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f4f0;
+    --surface: #eeecea;
+    --btn: #e8e6e2;
+    --btn-hover: #dddbd6;
+    --accent: #1a1a1a;
+    --accent-light: #6b6b6b;
+    --num-bg: #e8e6e2;
+    --num-fg: #1a1a1a;
+    --num-radius: 20px;
+    --op-bg: #1a1a1a;
+    --op-fg: #f5f4f0;
+    --op-radius: 20px;
+    --eq-bg: #1a1a1a;
+    --eq-fg: #f5f4f0;
+    --eq-radius: 20px;
+    --btn-size: 64px;
+    --font-size: 16px;
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    font-family: 'DM Sans', sans-serif;
+    padding: 24px;
+    transition: background 0.3s;
+  }
+
+  /* ── CALC CARD ── */
+  .calc {
+    width: 320px;
+    background: var(--surface);
+    border-radius: 32px;
+    padding: 16px 24px 24px;
+    box-shadow: 0 1px 0 rgba(255,255,255,0.8) inset,
+                0 32px 64px rgba(0,0,0,0.08),
+                0 8px 16px rgba(0,0,0,0.04);
+    transition: background 0.3s;
+    animation: appear 0.4s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+
+  @keyframes appear {
+    from { opacity:0; transform:translateY(10px) scale(0.97); }
+    to   { opacity:1; transform:translateY(0) scale(1); }
+  }
+
+  /* ── HEADER ROW (three dots) ── */
+  .calc-header {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 4px;
+    position: relative;
+  }
+
+  .dots-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 6px 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 3.5px;
+    align-items: center;
+    opacity: 0.28;
+    transition: opacity 0.15s;
+    border-radius: 6px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dots-btn:hover { opacity: 0.6; }
+  .dots-btn.open  { opacity: 1; }
+  .dots-btn span {
+    display: block;
+    width: 3.5px; height: 3.5px;
+    border-radius: 50%;
+    background: var(--accent);
+    transition: background 0.3s;
+  }
+
+  /* ── DROPDOWN ── */
+  .dropdown {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    width: 268px;
+    background: var(--surface);
+    border-radius: 20px;
+    padding: 18px 16px 16px;
+    box-shadow: 0 2px 0 rgba(255,255,255,0.6) inset,
+                0 20px 48px rgba(0,0,0,0.16),
+                0 4px 12px rgba(0,0,0,0.09);
+    z-index: 200;
+    transform-origin: top right;
+    transform: scale(0.9) translateY(-8px);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.22s cubic-bezier(0.34,1.4,0.64,1), opacity 0.18s ease;
+  }
+  .dropdown.open {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .panel-title {
+    font-size: 10px; font-weight: 400;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--accent-light);
+    margin-bottom: 14px;
+    transition: color 0.3s;
+  }
+
+  .section { margin-bottom: 14px; }
+  .section-label {
+    font-size: 10px; font-weight: 300;
+    letter-spacing: 0.09em; text-transform: uppercase;
+    color: var(--accent-light);
+    margin-bottom: 8px;
+    transition: color 0.3s;
+  }
+
+  .swatches { display: flex; gap: 7px; flex-wrap: wrap; }
+  .swatch {
+    width: 26px; height: 26px; border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: transform 0.15s, border-color 0.15s;
+  }
+  .swatch:hover { transform: scale(1.15); }
+  .swatch.active { border-color: var(--accent); }
+
+  .shapes { display: flex; gap: 7px; }
+  .shape-btn {
+    flex: 1; height: 34px;
+    border: 1.5px solid rgba(0,0,0,0.1);
+    background: var(--num-bg);
+    cursor: pointer;
+    font-size: 10px; font-family: 'DM Sans', sans-serif;
+    font-weight: 300; color: var(--accent-light);
+    letter-spacing: 0.05em; border-radius: 8px;
+    transition: all 0.15s;
+  }
+  .shape-btn:hover { color: var(--accent); }
+  .shape-btn.active { background: var(--accent); color: var(--eq-fg); border-color: var(--accent); }
+
+  .themes { display: flex; gap: 7px; }
+  .theme-btn {
+    flex: 1; height: 34px;
+    border: 1.5px solid rgba(0,0,0,0.1);
+    background: var(--num-bg); color: var(--accent-light);
+    cursor: pointer; font-size: 10px;
+    font-family: 'DM Sans', sans-serif; font-weight: 300;
+    letter-spacing: 0.05em; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    transition: all 0.15s;
+  }
+  .theme-btn.active { border-color: var(--accent); color: var(--accent); font-weight: 400; }
+  .theme-dot { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,0.1); flex-shrink: 0; }
+
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  .slider-row input[type=range] {
+    flex: 1; -webkit-appearance: none;
+    height: 3px; border-radius: 2px;
+    background: rgba(0,0,0,0.12); outline: none; cursor: pointer;
+  }
+  .slider-row input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 15px; height: 15px; border-radius: 50%;
+    background: var(--accent); cursor: pointer; transition: transform 0.1s;
+  }
+  .slider-row input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+  .slider-val { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--accent-light); min-width: 24px; text-align: right; }
+
+  .sep { height: 1px; background: rgba(0,0,0,0.06); margin: 12px 0; }
+
+  .reset-btn {
+    width: 100%; height: 32px;
+    border: 1.5px solid rgba(0,0,0,0.1); background: transparent;
+    border-radius: 8px; font-size: 10px;
+    font-family: 'DM Sans', sans-serif; font-weight: 300;
+    letter-spacing: 0.07em; color: var(--accent-light);
+    cursor: pointer; text-transform: uppercase; transition: all 0.15s;
+  }
+  .reset-btn:hover { background: var(--btn-hover); color: var(--accent); }
+
+  /* ── DISPLAY ── */
+  .display {
+    padding: 4px 4px 22px;
+    text-align: right;
+    min-height: 88px;
+    display: flex; flex-direction: column;
+    align-items: flex-end; justify-content: flex-end;
+    gap: 4px;
+  }
+  .expression {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px; font-weight: 300;
+    color: var(--accent-light); letter-spacing: 0.02em;
+    min-height: 18px; transition: color 0.3s;
+  }
+  .result {
+    font-family: 'DM Mono', monospace;
+    font-size: 42px; font-weight: 300;
+    color: var(--accent); letter-spacing: -0.03em; line-height: 1;
+    transition: transform 0.1s, opacity 0.1s, color 0.3s;
+  }
+  .result.flash { transform: scale(0.97); opacity: 0.7; }
+
+  .divider { height: 1px; background: rgba(0,0,0,0.06); margin: 4px 0; border-radius: 1px; }
+
+  /* ── GRID ── */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .grid button {
+    height: var(--btn-size);
+    border: none; border-radius: var(--num-radius);
+    cursor: pointer;
+    font-family: 'DM Mono', monospace;
+    font-size: var(--font-size); font-weight: 400;
+    color: var(--num-fg); background: var(--num-bg);
+    box-shadow: 0 1px 0 rgba(255,255,255,0.5) inset, 0 1px 3px rgba(0,0,0,0.06);
+    transition: filter 0.12s, transform 0.08s, background 0.25s, color 0.25s, border-radius 0.25s, height 0.2s;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  .grid button:hover  { filter: brightness(0.96); }
+  .grid button:active { transform: scale(0.95); filter: brightness(0.9); box-shadow: none; }
+
+  .grid .btn-op { background: var(--op-bg); color: var(--op-fg); border-radius: var(--op-radius); box-shadow: 0 1px 0 rgba(255,255,255,0.08) inset, 0 1px 3px rgba(0,0,0,0.2); }
+  .grid .btn-eq { background: var(--eq-bg); color: var(--eq-fg); border-radius: var(--eq-radius); font-size: calc(var(--font-size) * 1.3); box-shadow: 0 1px 0 rgba(255,255,255,0.08) inset, 0 1px 3px rgba(0,0,0,0.2); }
+  .grid .btn-clear { font-size: 12px; font-family: 'DM Sans', sans-serif; font-weight: 300; letter-spacing: 0.05em; color: var(--accent-light); }
+
+  .btn-zero { grid-column: span 2; display: flex !important; align-items: center; padding-left: 26px; }
+</style>
+</head>
+<body>
+
+<div class="calc">
+
+  <!-- THREE DOTS HEADER -->
+  <div class="calc-header">
+    <button class="dots-btn" id="dots-btn" onclick="togglePanel()">
+      <span></span><span></span><span></span>
+    </button>
+
+    <!-- DROPDOWN PANEL -->
+    <div class="dropdown" id="dropdown">
+      <div class="panel-title">Personalizar</div>
+
+      <div class="section">
+        <div class="section-label">Tema</div>
+        <div class="themes">
+          <button class="theme-btn active" id="theme-light" onclick="setTheme('light')"><span class="theme-dot" style="background:#eeecea"></span>Claro</button>
+          <button class="theme-btn" id="theme-dark" onclick="setTheme('dark')"><span class="theme-dot" style="background:#222"></span>Escuro</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-label">Cor — números</div>
+        <div class="swatches" id="num-swatches">
+          <div class="swatch active" style="background:#e8e6e2" data-bg="#e8e6e2" data-fg="#1a1a1a" onclick="setNumColor(this)"></div>
+          <div class="swatch" style="background:#c8dff0" data-bg="#c8dff0" data-fg="#0d2a40" onclick="setNumColor(this)"></div>
+          <div class="swatch" style="background:#c8efd8" data-bg="#c8efd8" data-fg="#0d3020" onclick="setNumColor(this)"></div>
+          <div class="swatch" style="background:#f0d8c8" data-bg="#f0d8c8" data-fg="#3a1a0a" onclick="setNumColor(this)"></div>
+          <div class="swatch" style="background:#e0c8f0" data-bg="#e0c8f0" data-fg="#2a0a3a" onclick="setNumColor(this)"></div>
+          <div class="swatch" style="background:#f0ecc8" data-bg="#f0ecc8" data-fg="#3a3000" onclick="setNumColor(this)"></div>
+          <div class="swatch" style="background:#282828" data-bg="#282828" data-fg="#eeece8" onclick="setNumColor(this)"></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-label">Cor — operadores</div>
+        <div class="swatches" id="op-swatches">
+          <div class="swatch active" style="background:#1a1a1a" data-bg="#1a1a1a" data-fg="#f5f4f0" onclick="setOpColor(this)"></div>
+          <div class="swatch" style="background:#1040a0" data-bg="#1040a0" data-fg="#e8f0ff" onclick="setOpColor(this)"></div>
+          <div class="swatch" style="background:#106040" data-bg="#106040" data-fg="#e8fff0" onclick="setOpColor(this)"></div>
+          <div class="swatch" style="background:#a03010" data-bg="#a03010" data-fg="#fff0e8" onclick="setOpColor(this)"></div>
+          <div class="swatch" style="background:#6010a0" data-bg="#6010a0" data-fg="#f5e8ff" onclick="setOpColor(this)"></div>
+          <div class="swatch" style="background:#c49a00" data-bg="#c49a00" data-fg="#fff8e0" onclick="setOpColor(this)"></div>
+          <div class="swatch" style="background:#e8e6e2" data-bg="#e8e6e2" data-fg="#1a1a1a" onclick="setOpColor(this)"></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-label">Cor — igual</div>
+        <div class="swatches" id="eq-swatches">
+          <div class="swatch active" style="background:#1a1a1a" data-bg="#1a1a1a" data-fg="#f5f4f0" onclick="setEqColor(this)"></div>
+          <div class="swatch" style="background:#085a38" data-bg="#085a38" data-fg="#e8fff4" onclick="setEqColor(this)"></div>
+          <div class="swatch" style="background:#8a2800" data-bg="#8a2800" data-fg="#fff4ee" onclick="setEqColor(this)"></div>
+          <div class="swatch" style="background:#082880" data-bg="#082880" data-fg="#eef4ff" onclick="setEqColor(this)"></div>
+          <div class="swatch" style="background:#600870" data-bg="#600870" data-fg="#feeeff" onclick="setEqColor(this)"></div>
+          <div class="swatch" style="background:#c8a800" data-bg="#c8a800" data-fg="#3a2c00" onclick="setEqColor(this)"></div>
+          <div class="swatch" style="background:#e8e6e2" data-bg="#e8e6e2" data-fg="#1a1a1a" onclick="setEqColor(this)"></div>
+        </div>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="section">
+        <div class="section-label">Forma</div>
+        <div class="shapes">
+          <button class="shape-btn active" id="shape-round"  onclick="setShape('round')">Oval</button>
+          <button class="shape-btn"        id="shape-soft"   onclick="setShape('soft')">Suave</button>
+          <button class="shape-btn"        id="shape-square" onclick="setShape('square')">Reto</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-label">Tamanho</div>
+        <div class="slider-row">
+          <input type="range" min="50" max="76" value="64" id="size-slider" oninput="setSize(this.value)">
+          <span class="slider-val" id="size-val">64</span>
+        </div>
+      </div>
+
+      <div class="sep"></div>
+      <button class="reset-btn" onclick="resetAll()">Restaurar padrão</button>
+    </div>
+  </div>
+
+  <!-- DISPLAY -->
+  <div class="display">
+    <div class="expression" id="expression"></div>
+    <div class="result" id="result">0</div>
+  </div>
+  <div class="divider"></div>
+
+  <!-- KEYS -->
+  <div class="grid">
+    <button class="btn-clear" onclick="clear_()">AC</button>
+    <button class="btn-op"    onclick="sign()">+/−</button>
+    <button class="btn-op"    onclick="percent()">%</button>
+    <button class="btn-op"    onclick="op('÷')">÷</button>
+
+    <button onclick="digit('7')">7</button>
+    <button onclick="digit('8')">8</button>
+    <button onclick="digit('9')">9</button>
+    <button class="btn-op" onclick="op('×')">×</button>
+
+    <button onclick="digit('4')">4</button>
+    <button onclick="digit('5')">5</button>
+    <button onclick="digit('6')">6</button>
+    <button class="btn-op" onclick="op('−')">−</button>
+
+    <button onclick="digit('1')">1</button>
+    <button onclick="digit('2')">2</button>
+    <button onclick="digit('3')">3</button>
+    <button class="btn-op" onclick="op('+')">+</button>
+
+    <button class="btn-zero" onclick="digit('0')">0</button>
+    <button onclick="dot()">.</button>
+    <button class="btn-eq"  onclick="equals()">=</button>
+  </div>
+</div>
+
+<script>
+  /* ── CALCULATOR ── */
+  let current = '0', prev = null, operator = null, justEqualed = false, expressionStr = '';
+  const resultEl     = document.getElementById('result');
+  const expressionEl = document.getElementById('expression');
+
+  function update() {
+    resultEl.textContent = current.length > 10 ? parseFloat(current).toExponential(4) : current;
+  }
+  function flash() { resultEl.classList.add('flash'); setTimeout(() => resultEl.classList.remove('flash'), 100); }
+  function digit(d) {
+    if (justEqualed) { current = d; expressionStr = ''; justEqualed = false; }
+    else if (current === '0' && d !== '.') current = d;
+    else if (current.length < 12) current += d;
+    update();
+  }
+  function dot() {
+    if (justEqualed) { current = '0.'; justEqualed = false; }
+    else if (!current.includes('.')) current += '.';
+    update();
+  }
+  function op(o) {
+    if (prev !== null && !justEqualed) equals(true);
+    prev = parseFloat(current); operator = o;
+    expressionStr = current + ' ' + o;
+    expressionEl.textContent = expressionStr;
+    justEqualed = true;
+  }
+  function equals(silent = false) {
+    if (prev === null || operator === null) return;
+    const a = prev, b = parseFloat(current);
+    let r;
+    if      (operator === '+') r = a + b;
+    else if (operator === '−') r = a - b;
+    else if (operator === '×') r = a * b;
+    else if (operator === '÷') r = b === 0 ? NaN : a / b;
+    if (!silent) expressionEl.textContent = expressionStr + ' ' + current + ' =';
+    current = isNaN(r) ? 'erro' : String(+r.toFixed(10)).replace(/\.?0+$/, '');
+    if (!silent) flash();
+    prev = null; operator = null; justEqualed = true;
+    update();
+  }
+  function clear_() {
+    current = '0'; prev = null; operator = null; justEqualed = false;
+    expressionStr = ''; expressionEl.textContent = ''; update();
+  }
+  function sign()    { if (current !== '0') current = String(-parseFloat(current)); update(); }
+  function percent() { current = String(parseFloat(current) / 100); update(); }
+
+  document.addEventListener('keydown', e => {
+    if (e.key >= '0' && e.key <= '9') digit(e.key);
+    else if (e.key === '.')             dot();
+    else if (e.key === '+')             op('+');
+    else if (e.key === '-')             op('−');
+    else if (e.key === '*')             op('×');
+    else if (e.key === '/')           { e.preventDefault(); op('÷'); }
+    else if (e.key === 'Enter' || e.key === '=') equals();
+    else if (e.key === 'Escape')        clear_();
+    else if (e.key === 'Backspace')   { current = current.length > 1 ? current.slice(0,-1) : '0'; update(); }
+  });
+
+  /* ── CUSTOMIZATION ── */
+  const root = document.documentElement;
+
+  function togglePanel() {
+    const dd  = document.getElementById('dropdown');
+    const btn = document.getElementById('dots-btn');
+    const isOpen = dd.classList.toggle('open');
+    btn.classList.toggle('open', isOpen);
+  }
+
+  document.addEventListener('click', e => {
+    const header = document.querySelector('.calc-header');
+    if (!header.contains(e.target)) {
+      document.getElementById('dropdown').classList.remove('open');
+      document.getElementById('dots-btn').classList.remove('open');
+    }
+  });
+
+  const THEMES = {
+    light: { '--bg':'#f5f4f0','--surface':'#eeecea','--btn':'#e8e6e2','--btn-hover':'#dddbd6','--accent':'#1a1a1a','--accent-light':'#6b6b6b' },
+    dark:  { '--bg':'#0e0e0e','--surface':'#1a1a1a','--btn':'#252525','--btn-hover':'#2e2e2e','--accent':'#f0eeea','--accent-light':'#777' }
+  };
+
+  function setTheme(t) {
+    Object.entries(THEMES[t]).forEach(([k,v]) => root.style.setProperty(k,v));
+    document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('theme-'+t).classList.add('active');
+  }
+
+  function setNumColor(el) {
+    document.querySelectorAll('#num-swatches .swatch').forEach(s => s.classList.remove('active'));
+    el.classList.add('active');
+    root.style.setProperty('--num-bg', el.dataset.bg);
+    root.style.setProperty('--num-fg', el.dataset.fg);
+  }
+  function setOpColor(el) {
+    document.querySelectorAll('#op-swatches .swatch').forEach(s => s.classList.remove('active'));
+    el.classList.add('active');
+    root.style.setProperty('--op-bg', el.dataset.bg);
+    root.style.setProperty('--op-fg', el.dataset.fg);
+  }
+  function setEqColor(el) {
+    document.querySelectorAll('#eq-swatches .swatch').forEach(s => s.classList.remove('active'));
+    el.classList.add('active');
+    root.style.setProperty('--eq-bg', el.dataset.bg);
+    root.style.setProperty('--eq-fg', el.dataset.fg);
+  }
+
+  function setShape(s) {
+    const r = { round:'20px', soft:'11px', square:'3px' }[s];
+    ['--num-radius','--op-radius','--eq-radius'].forEach(v => root.style.setProperty(v, r));
+    document.querySelectorAll('.shape-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('shape-'+s).classList.add('active');
+  }
+
+  function setSize(v) {
+    root.style.setProperty('--btn-size', v+'px');
+    root.style.setProperty('--font-size', Math.round(v*0.25)+'px');
+    document.getElementById('size-val').textContent = v;
+  }
+
+  function resetAll() {
+    setTheme('light'); setShape('round'); setSize(64);
+    document.getElementById('size-slider').value = 64;
+    ['num','op','eq'].forEach(type => {
+      const first = document.querySelector('#'+type+'-swatches .swatch');
+      document.querySelectorAll('#'+type+'-swatches .swatch').forEach(s => s.classList.remove('active'));
+      first.classList.add('active');
+      if (type==='num') { root.style.setProperty('--num-bg',first.dataset.bg); root.style.setProperty('--num-fg',first.dataset.fg); }
+      if (type==='op')  { root.style.setProperty('--op-bg', first.dataset.bg); root.style.setProperty('--op-fg', first.dataset.fg); }
+      if (type==='eq')  { root.style.setProperty('--eq-bg', first.dataset.bg); root.style.setProperty('--eq-fg', first.dataset.fg); }
+    });
+  }
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js")
+    .then(() => console.log("SW registrado"))
+    .catch(e => console.log("SW erro:", e));
+}
+</script>
+</body>
+</html>
